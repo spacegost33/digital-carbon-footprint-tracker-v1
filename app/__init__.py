@@ -41,6 +41,7 @@ def create_app(test_config=None):
         REMEMBER_COOKIE_SAMESITE='Lax',
         WTF_CSRF_TIME_LIMIT=3600,
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        SOFTWARE_ANALYZER_ENABLED=os.getenv('SOFTWARE_ANALYZER_ENABLED', 'true').lower() == 'true',
         PERMANENT_SESSION_LIFETIME=__import__('datetime').timedelta(days=7),
         RATELIMIT_STORAGE_URI=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'),
     )
@@ -65,6 +66,9 @@ def create_app(test_config=None):
     from .security import configure_security
     for blueprint in (web, api, intelligence, benchmark, energy_tools, support):
         app.register_blueprint(blueprint)
+    if app.config['SOFTWARE_ANALYZER_ENABLED']:
+        from .software_analyzer import software_analyzer
+        app.register_blueprint(software_analyzer)
     configure_security(app)
 
     @app.get('/health')

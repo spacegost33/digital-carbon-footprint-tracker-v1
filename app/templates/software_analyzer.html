@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block heading %}Software carbon analyzer{% endblock %}
+{% block title %}Software Carbon Analyzer | CarbonTrack{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/software_analyzer.css') }}?v=1">
+<div class="sa-workspace">
+  <div class="welcome-row"><div><div class="eyebrow">GREEN SOFTWARE ENGINEERING / PROJECT ANALYSIS</div><h2>Understand the cost of your code.</h2><p class="muted">Inspect software files, find potential efficiency improvements and estimate operational electricity and grid carbon for a defined workload.</p></div></div>
+  <div class="two-col align-start">
+    <article class="panel glass-3d">
+      <span class="eyebrow">01 / PROJECT INPUT</span><h3>Analyze your project</h3>
+      <form class="stack" action="{{ url_for('software_analyzer.analyze') }}" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Project name<input name="title" maxlength="100" placeholder="e.g. Inventory API" value="{{ form.get('title','') }}" required></label>
+        <label>Version label<input name="version" maxlength="40" placeholder="e.g. v1.0 or commit" value="{{ form.get('version','v1') }}" required></label>
+        <div class="sa-upload">
+          <label>Upload a ZIP or individual files<input type="file" name="files" multiple required></label>
+          <p class="small muted">One ZIP or up to 30 files · 1.75 MiB combined upload · 400 archive entries · 12 MiB expanded. UTF-8 source; each inspected file ≤128 KiB; total scanned ≤2 MiB.</p>
+          <p class="small muted">Remove generated builds, dependency folders, logs, credentials, customer data, private keys and .env files before uploading. Some common exclusions are automatic, but they are not a secret scanner.</p>
+        </div>
+        <label>Functional unit (same work each time)<input name="unit" maxlength="100" placeholder="e.g. Process 1,000 orders" value="{{ form.get('unit','') }}" required></label>
+        <div class="sa-fields">
+          <label>Runtime per unit (seconds)<input name="seconds" type="number" min="0.001" max="86400" step="any" value="{{ form.get('seconds','') }}" placeholder="e.g. 10" required></label>
+          <label>Attributable average power (W)<input name="watts" type="number" min="0.001" max="5000" step="any" value="{{ form.get('watts','') }}" placeholder="e.g. 40" required></label>
+          <label>Units per day<input name="runs" type="number" min="1" max="1000000" step="1" value="{{ form.get('runs','100') }}" required></label>
+          <label>Projection days<input name="days" type="number" min="1" max="365" step="1" value="{{ form.get('days','30') }}" required></label>
+        </div>
+        <label>Assumed runtime reduction (%) — scenario only<input name="reduction" type="number" min="0" max="95" step="any" value="{{ form.get('reduction','0') }}" required></label>
+        <p class="small muted">Enter observed runtime if available, otherwise an assumption. Power is the portion attributable to this workload (not necessarily full machine power). Uploading code does not determine either value.</p>
+        <label class="sa-consent"><input type="checkbox" name="consent" value="yes" required><span>I am authorized to upload these files. I removed secrets and confidential data. I understand derived metrics and finding filenames/line numbers will be saved to my private history.</span></label>
+        <button type="submit" class="btn primary">Analyze project →</button>
+      </form>
+    </article>
+    <article class="panel sa-method"><span class="eyebrow">02 / METHODOLOGY</span><h3>Static findings + operational estimate</h3>
+      <div class="sa-factor"><strong>{{ factor.value }}</strong><span>kg CO₂/kWh · {{ factor.version }}</span></div>
+      <p class="muted small">{{ factor.region }} · {{ factor.basis }}. Use the grid factor applicable to the workload's execution location, not necessarily your location.</p>
+      {% if factor.basis == 'india-proxy-unverified' %}<p class="notice error">Your region lacks an applicable emission factor. Configure a verified factor before analyzing.</p>{% endif %}
+      <div class="sa-equation">Energy per unit = W × seconds ÷ 3,600,000 kWh<br>Period energy = energy per unit × units/day × days<br>Grid CO₂ = period energy × emission factor</div>
+      <h3>What the analyzer checks</h3>
+      <p>Python AST rules inspect nested loops, sorting, potential repeated database/network operations and materialization. Other languages are inventoried with selected conservative lexical checks. Dependency manifests and large assets are reviewed where supported.</p>
+      <h3>Privacy and measurement boundaries</h3><p class="muted">No uploaded program is executed, installed or extracted. The trusted parser runs in a resource-bounded worker. No AI provider receives your files. Raw file contents are not persisted by this module. Finding paths, counts and scenario assumptions are retained until deleted. Avoid uploading confidential source. Temporary request data is released by the framework.</p>
+      <p class="muted">This is an operational electricity model, not measured software energy, lifecycle emissions or a certified SCI score. Recommendations are candidates, not proof of defects or guaranteed savings. Results do not change your personal dashboard totals.</p>
+      <a href="{{ url_for('support.methodology') }}">View emission methodology →</a>
+    </article>
+  </div>
+  {% if selected %}
+    {% set e=selected.payload.estimate %}{% set i=selected.payload.inspection %}
+    <article class="panel sa-result-heading"><div><span class="eyebrow">03 / SAVED ANALYSIS</span><h2>{{ selected.title }} <small>{{ selected.version_label }}</small></h2><p class="muted">{{ selected.created_at.strftime('%d %b %Y %H:%M UTC') }} · Rules {{ i.version }} · {{ e.unit }}</p></div><div class="sa-actions"><a class="btn primary" href="{{ url_for('software_analyzer.pdf',record_id=selected.id) }}">Download PDF</a><a class="btn ghost" href="{{ url_for('software_analyzer.export_json',record_id=selected.id) }}">Export JSON</a></div></article>
+    <div class="metric-grid sa-metrics">
+      <article class="metric"><span>ESTIMATED PERIOD ENERGY</span><strong>{{ '%.6g'|format(e.energy_kwh) }} <small>kWh</small></strong><p>{{ e.days }} days · {{ e.units }} units</p></article>
+      <article class="metric"><span>ESTIMATED GRID CARBON</span><strong>{{ '%.6g'|format(e.carbon_kg*1000) }} <small>g CO₂</small></strong><p>{{ '%.6g'|format(e.carbon_per_unit*1000) }} g/unit</p></article>
+      <article class="metric"><span>SOURCE INVENTORY</span><strong>{{ i.source_files }}</strong><p>{{ i.lines }} physical lines · {{ i.manifests }} manifests</p></article>
+      <article class="metric"><span>CANDIDATE FINDINGS</span><strong>{{ i.total_findings }}</strong><p>{{ i.counts.get('high',0) }} high · {{ i.counts.get('medium',0) }} medium · {{ i.counts.get('low',0) }} low</p></article>
+    </div>
+    <div class="two-col align-start">
+      <article class="panel"><h3>Language and dependency inventory</h3><p class="muted small">{{ i.files }} file entries · {{ '%.2f'|format(i.scanned_bytes/1024) }} KiB inspected · {{ i.python_parsed }} Python files parsed · {{ i.dependency_declarations }} counted dependency declarations (package.json and requirements.txt only).</p>
+      {% for lang in i.languages %}<div class="sa-lang"><div><b>{{ lang.name }}</b><small>{{ lang.files }} files · {{ lang.lines }} lines</small></div><progress value="{{ lang.files }}" max="{{ i.source_files }}" aria-label="{{ lang.name }} file share"></progress></div>{% else %}<p class="muted">No source language detected; manifest inventory only.</p>{% endfor %}
+      <p class="small muted">Asset inventory: {{ '%.2f'|format(i.asset_bytes/1024) }} KiB. Skipped or partially inspected:</p>
+      {% for reason,count in i.skips.items() %}<p class="small">{{ reason }}: {{ count }}</p>{% else %}<p class="small muted">None reported.</p>{% endfor %}
+      <p class="small muted">Line counts include comments and blank lines. Rule coverage differs by language; zero findings does not mean efficient code.</p></article>
+      <article class="panel"><h3>Energy-saving scenario</h3><p class="muted">Assumes {{ e.reduction }}% shorter runtime with identical work and unchanged average power. Not a prediction from findings.</p>
+        <div class="sa-compare"><div><span>Baseline</span><b>{{ '%.6g'|format(e.carbon_kg*1000) }} g CO₂</b></div><progress value="100" max="100"></progress><div><span>Hypothetical optimized</span><b>{{ '%.6g'|format(e.optimized_carbon_kg*1000) }} g CO₂</b></div><progress value="{{ 100-e.reduction }}" max="100"></progress></div>
+        <p><strong>{{ '%.6g'|format(e.saved_carbon_kg*1000) }} g CO₂</strong> possible savings under this assumption.</p>
+        <p class="small muted">{{ e.watts }} W · {{ e.seconds }} s/unit · {{ e.runs }} units/day · {{ e.days }} days. Factor: {{ e.factor.value }} kg CO₂/kWh ({{ e.factor.version }}, {{ e.factor.basis }}, {{ e.factor.region }}).</p><p class="small muted sa-break">Source: {{ e.factor.source }}</p>
+      </article>
+    </div>
+    <article class="panel"><details><summary><strong>Project file inventory</strong> ({{ i.inventory|length }} displayed)</summary><p class="small muted">Sensitive filenames and excluded folders are not listed. Asset sizes are metadata, not estimated carbon.</p>{% if i.inventory_truncated %}<p class="small muted">Inventory truncated to the first 200 supported entries.</p>{% endif %}<div class="table-wrap"><table><thead><tr><th>Path</th><th>Type</th><th>Bytes</th><th>Physical lines</th></tr></thead><tbody>{% for entry in i.inventory %}<tr><td class="sa-break">{{ entry.path }}</td><td>{{ entry.kind }}</td><td>{{ entry.bytes }}</td><td>{{ entry.lines if entry.lines is not none else "—" }}</td></tr>{% endfor %}</tbody></table></div></details></article>
+    <article class="panel"><div class="panel-head"><h3>Optimization findings</h3><span class="pill">STATIC REVIEW</span></div>
+      <p class="muted small">Priorities indicate review urgency, not measured energy impact. Python AST and selected lexical heuristics may miss issues or flag harmless patterns. Benchmark representative inputs and verify correctness before changing code.</p>
+      {% if i.truncated %}<p class="notice">Showing the first {{ i.findings|length }} findings; remaining candidate findings counted but not retained.</p>{% endif %}
+      {% for level in ['high','medium','low'] %}{% for item in i.findings if item.severity == level %}<div class="sa-finding"><div><span class="sa-priority sa-{{ item.severity }}">{{ item.severity|upper }}</span> <b>{{ item.title }}</b></div><code class="sa-break">{{ item.path }}{% if item.line %}:{{ item.line }}{% endif %}</code><p>{{ item.advice }}</p></div>{% endfor %}{% endfor %}
+      {% if not i.findings %}<div class="empty">No candidate findings from the available rules. This is not a guarantee of efficiency.</div>{% endif %}
+      <details><summary><strong>Example optimization patterns</strong></summary><p class="small muted">Generic examples, not automatic edits to your project. Validate semantics and resource use.</p><p><b>Repeated search:</b> build an index once, then look up matching items rather than scanning the whole collection repeatedly. The index adds memory overhead.</p><pre class="sa-example"><code>index = {item.id: item for item in items}
+for key in keys:
+    item = index.get(key)</code></pre><p><b>Large file:</b> iterate through records when streaming is possible, instead of reading an entire file into RAM.</p><pre class="sa-example"><code>with open(path, encoding="utf-8") as stream:
+    for line in stream:
+        process(line)</code></pre><p><b>Database access:</b> fetch only required columns and use a bounded batch query instead of one query for each item.</p></details>
+    </article>
+    <article class="panel"><h3>Compare two project versions</h3><p class="muted small">Upload the revised software using the same project name, functional unit, units per day, days and grid factor. Enter comparable observed or assumed power and runtime for each version.</p>
+      <form class="stack" method="get" action="{{ url_for('software_analyzer.overview') }}"><input type="hidden" name="run" value="{{ selected.id }}"><label>Baseline analysis<select name="baseline" required><option value="">Select an earlier analysis</option>{% for row in history if row.id != selected.id %}<option value="{{ row.id }}" {% if baseline and row.id==baseline.id %}selected{% endif %}>{{ row.title }} / {{ row.version_label }} · {{ row.created_at.strftime('%d %b %H:%M') }}</option>{% endfor %}</select></label><button class="btn ghost">Compare versions</button></form>
+      {% if baseline %}{% if comparison is not none %}<div class="table-wrap"><table><thead><tr><th>Metric</th><th>Baseline {{ baseline.version_label }}</th><th>Selected {{ selected.version_label }}</th></tr></thead><tbody><tr><td>Runtime (s/unit)</td><td>{{ baseline.payload.estimate.seconds }}</td><td>{{ e.seconds }}</td></tr><tr><td>Power (W)</td><td>{{ baseline.payload.estimate.watts }}</td><td>{{ e.watts }}</td></tr><tr><td>Energy (kWh)</td><td>{{ '%.6g'|format(baseline.payload.estimate.energy_kwh) }}</td><td>{{ '%.6g'|format(e.energy_kwh) }}</td></tr><tr><td>Grid carbon (g)</td><td>{{ '%.6g'|format(baseline.payload.estimate.carbon_kg*1000) }}</td><td>{{ '%.6g'|format(e.carbon_kg*1000) }}</td></tr><tr><td>Candidate findings</td><td>{{ baseline.payload.inspection.total_findings }}</td><td>{{ i.total_findings }}</td></tr></tbody></table></div><p><b>Baseline minus selected:</b> {{ '%.6g'|format(comparison.carbon_delta*1000) }} g CO₂ {% if comparison.percent is not none %}({{ '%.2f'|format(comparison.percent) }}%){% endif %}. Positive means lower estimated emissions.</p><p class="small muted">Finding counts are not a carbon metric and may differ due to scan coverage. Comparable labels do not establish equivalent work; validate runtime and output yourself.</p>{% else %}<p class="notice">Not comparable: project name, functional unit, volume, period or factor differ.</p>{% endif %}{% endif %}
+    </article>
+  {% endif %}
+  <article class="panel"><div class="panel-head"><h3>Your project history</h3><span class="pill">{{ history|length }}/{{ max_history }}</span></div>
+    {% if history %}<div class="table-wrap"><table><thead><tr><th>Project / version</th><th>UTC</th><th>Estimated grid carbon (g)</th><th>Findings</th><th>Actions</th></tr></thead><tbody>{% for row in history %}<tr><td>{{ row.title }} / {{ row.version_label }}</td><td>{{ row.created_at.strftime('%d %b %Y %H:%M') }}</td><td>{{ '%.6g'|format(row.payload.estimate.carbon_kg*1000) }}</td><td>{{ row.payload.inspection.total_findings }}</td><td><div class="sa-actions"><a href="{{ url_for('software_analyzer.overview',run=row.id) }}">View</a><form method="post" action="{{ url_for('software_analyzer.delete',record_id=row.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn ghost">Delete</button></form></div></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">Upload your first project to build a private analysis history.</div>{% endif %}
+  </article>
+</div>
+{% endblock %}

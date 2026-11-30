@@ -6,7 +6,7 @@
 {% set ep = request.endpoint or '' %}
 {% set device_active = ep in ['web.devices', 'web.estimate_device', 'web.download_agent', 'web.revoke_device', 'energy_tools.devices', 'energy_tools.snapshot', 'support.agent_setup'] %}
 {% set carbon_active = ep in ['web.activities', 'web.analytics'] or ep.startswith('intelligence.') or ep in ['support.chat', 'support.methodology'] %}
-{% set optimization_active = ep.startswith('benchmark.') or ep == 'energy_tools.optimizer' %}
+{% set optimization_active = ep.startswith('benchmark.') or ep == 'energy_tools.optimizer' or ep.startswith('software_analyzer.') %}
 {% set goals_active = ep in ['web.goals', 'web.achievements'] %}
 {% set reports_active = ep.startswith('web.report') or ep in ['web.admin', 'web.institution', 'web.add_factor'] %}
 <div class="ct-nav-scroll">
@@ -37,6 +37,9 @@
         <details class="ct-nav-group" name="ct-workspace"{% if optimization_active %} open{% endif %}>
             <summary><i aria-hidden="true">⚡</i><span>Optimization</span><span class="ct-chevron" aria-hidden="true"></span></summary>
             <div class="ct-nav-children">
+                {% if config.get('SOFTWARE_ANALYZER_ENABLED', false) %}
+                    {{ nav_link('software_analyzer.overview', '⌘', 'Software carbon analyzer', ep.startswith('software_analyzer.')) }}
+                {% endif %}
                 {{ nav_link('benchmark.overview', '⇄', 'Benchmarking', ep.startswith('benchmark.')) }}
                 {{ nav_link('energy_tools.optimizer', '⚡', 'Energy optimizer', ep == 'energy_tools.optimizer') }}
             </div>

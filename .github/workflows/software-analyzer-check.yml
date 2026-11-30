@@ -1,0 +1,33 @@
+name: Verify Software Carbon Analyzer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'tests/test_software_analysis_logic.py'
+      - 'tests/test_software_analyzer_integration.py'
+      - 'requirements.txt'
+      - '.github/workflows/software-analyzer-check.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SECRET_KEY: ci-only-not-production-secret
+      SOFTWARE_ANALYZER_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install existing application dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check Python syntax
+        run: python -m compileall -q app tests
+      - name: Analyze bounded test archives and verify carbon calculations
+        run: python -m unittest discover -s tests -p test_software_analysis_logic.py -v
+      - name: Verify isolated Flask integration and existing pages
+        run: python -m unittest discover -s tests -p test_software_analyzer_integration.py -v
