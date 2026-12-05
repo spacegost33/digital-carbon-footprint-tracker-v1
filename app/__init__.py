@@ -41,6 +41,7 @@ def create_app(test_config=None):
         REMEMBER_COOKIE_SAMESITE='Lax',
         WTF_CSRF_TIME_LIMIT=3600,
         MAX_CONTENT_LENGTH=2 * 1024 * 1024,
+        ENERGY_PROFILER_ENABLED=os.getenv('ENERGY_PROFILER_ENABLED', 'true').lower() == 'true',
         SOFTWARE_ANALYZER_ENABLED=os.getenv('SOFTWARE_ANALYZER_ENABLED', 'true').lower() == 'true',
         PERMANENT_SESSION_LIFETIME=__import__('datetime').timedelta(days=7),
         RATELIMIT_STORAGE_URI=os.getenv('RATELIMIT_STORAGE_URI', 'memory://'),
@@ -69,6 +70,9 @@ def create_app(test_config=None):
     if app.config['SOFTWARE_ANALYZER_ENABLED']:
         from .software_analyzer import software_analyzer
         app.register_blueprint(software_analyzer)
+    if app.config['ENERGY_PROFILER_ENABLED']:
+        from .energy_profiler import energy_profiler
+        app.register_blueprint(energy_profiler)
     configure_security(app)
 
     @app.get('/health')

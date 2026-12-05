@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/software_analyzer.css') }}?v=1">
 <div class="sa-workspace">
   <div class="welcome-row"><div><div class="eyebrow">GREEN SOFTWARE ENGINEERING / PROJECT ANALYSIS</div><h2>Understand the cost of your code.</h2><p class="muted">Inspect software files, find potential efficiency improvements and estimate operational electricity and grid carbon for a defined workload.</p></div></div>
+  {% if config.get('ENERGY_PROFILER_ENABLED', false) %}<article class="panel"><h3>Dynamic energy profiling</h3><p>Measure actual main-thread Python CPU timing locally, then import a report to estimate function-level energy. No uploaded code runs on the server.</p><a class="btn ghost" href="{{ url_for('energy_profiler.overview') }}">Open Software Energy Profiler →</a></article>{% endif %}
   <div class="two-col align-start">
     <article class="panel glass-3d">
       <span class="eyebrow">01 / PROJECT INPUT</span><h3>Analyze your project</h3>
@@ -44,6 +45,7 @@
   </div>
   {% if selected %}
     {% set e=selected.payload.estimate %}{% set i=selected.payload.inspection %}
+    {% if config.get('ENERGY_PROFILER_ENABLED', false) %}<article class="panel"><a class="btn primary" href="{{ url_for('energy_profiler.overview',static_id=selected.id) }}">Profile this version →</a><p class="small muted">Link runtime evidence to this static analysis.</p></article>{% endif %}
     <article class="panel sa-result-heading"><div><span class="eyebrow">03 / SAVED ANALYSIS</span><h2>{{ selected.title }} <small>{{ selected.version_label }}</small></h2><p class="muted">{{ selected.created_at.strftime('%d %b %Y %H:%M UTC') }} · Rules {{ i.version }} · {{ e.unit }}</p></div><div class="sa-actions"><a class="btn primary" href="{{ url_for('software_analyzer.pdf',record_id=selected.id) }}">Download PDF</a><a class="btn ghost" href="{{ url_for('software_analyzer.export_json',record_id=selected.id) }}">Export JSON</a></div></article>
     <div class="metric-grid sa-metrics">
       <article class="metric"><span>ESTIMATED PERIOD ENERGY</span><strong>{{ '%.6g'|format(e.energy_kwh) }} <small>kWh</small></strong><p>{{ e.days }} days · {{ e.units }} units</p></article>

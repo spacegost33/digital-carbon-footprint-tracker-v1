@@ -1,0 +1,11 @@
+.ep-workspace { display:grid; gap:18px; min-width:0; }
+.ep-workspace .panel { min-width:0; overflow-wrap:anywhere; }
+.ep-workspace .ep-code { padding:14px; border:1px solid #304936; background:#0b140f; color:#b9e8be; border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.86rem; }
+.ep-workspace .ep-consent { display:flex; align-items:flex-start; gap:10px; }
+.ep-workspace .ep-consent input { width:auto; margin-top:4px; flex:none; }
+.ep-workspace .ep-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.ep-workspace .ep-bar { display:grid; grid-template-columns:1fr auto; gap:6px 12px; margin:14px 0; }
+.ep-workspace progress { grid-column:1/-1; width:100%; height:9px; accent-color:#52c879; }
+.ep-workspace .ep-highlight { background:#17281d; border:1px solid #355440; padding:14px; border-radius:10px; margin:12px 0; }
+.ep-workspace table td { vertical-align:top; }
+@media(max-width:650px){.ep-workspace .ep-bar {grid-template-columns:1fr;} .ep-workspace .ep-actions {gap:6px;} }
